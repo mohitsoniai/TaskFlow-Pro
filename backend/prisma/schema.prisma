@@ -1,0 +1,112 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  USER
+}
+
+enum Status {
+  TODO
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum Priority {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum Category {
+  OFFICE
+  STUDY
+  PERSONAL
+  SHOPPING
+  FITNESS
+  OTHERS
+}
+
+model User {
+  id           String        @id @default(uuid())
+  email        String        @unique
+  password     String
+  name         String
+  role         Role          @default(USER)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  
+  tasksCreated  Task[]        @relation("TaskCreator")
+  tasksAssigned Task[]        @relation("TaskAssignee")
+  comments      Comment[]
+  notifications Notification[]
+  activityLogs  ActivityLog[]
+}
+
+model Task {
+  id             String        @id @default(uuid())
+  title          String
+  description    String
+  status         Status        @default(TODO)
+  priority       Priority      @default(MEDIUM)
+  category       Category      @default(OTHERS)
+  dueDate        DateTime?
+  isDeleted      Boolean       @default(false)
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  
+  creatorId      String
+  creator        User          @relation("TaskCreator", fields: [creatorId], references: [id], onDelete: Cascade)
+  
+  assignedUserId String?
+  assignedUser   User?         @relation("TaskAssignee", fields: [assignedUserId], references: [id], onDelete: SetNull)
+  
+  comments       Comment[]
+  activityLogs   ActivityLog[]
+}
+
+model Comment {
+  id        String   @id @default(uuid())
+  content   String
+  createdAt DateTime @default(now())
+  
+  taskId    String
+  task      Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  content   String
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+  
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model ActivityLog {
+  id        String   @id @default(uuid())
+  action    String
+  details   String?
+  createdAt DateTime @default(now())
+  
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  taskId    String?
+  task      Task?    @relation(fields: [taskId], references: [id], onDelete: SetNull)
+}
