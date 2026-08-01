@@ -6,6 +6,8 @@ export interface User {
   email: string;
   name: string;
   role: 'ADMIN' | 'USER';
+  phone?: string;
+  avatar?: string;
 }
 
 interface AuthState {
@@ -16,6 +18,7 @@ interface AuthState {
   isAuthenticated: boolean;
   
   setTokens: (accessToken: string, refreshToken: string, user: User) => void;
+  updateUser: (user: Partial<User>) => void;
   logout: () => void;
   toggleTheme: () => void;
   setTheme: (theme: 'light' | 'dark') => void;
@@ -37,6 +40,11 @@ export const useAuthStore = create<AuthState>()(
           user,
           isAuthenticated: true,
         }),
+
+      updateUser: (newUser) =>
+        set((state) => ({
+          user: state.user ? { ...state.user, ...newUser } : null,
+        })),
 
       logout: () =>
         set({

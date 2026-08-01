@@ -7,7 +7,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { 
   Plus, Search, Grid, List, Check, Trash2, Copy, Edit3, Eye, RotateCcw,
   ChevronLeft, ChevronRight, X, Loader2, AlertCircle, Calendar, Tag, AlertOctagon,
-  MoreVertical, CheckSquare, Square, Filter
+  MoreVertical, CheckSquare, Square, Filter, Columns, Table
 } from 'lucide-react';
 import { useAuthStore, User } from '../../store/useAuthStore';
 import { useTaskStore, Task } from '../../store/useTaskStore';
@@ -27,10 +27,29 @@ export default function TasksPage() {
   const { addToast } = useToastStore();
 
   // Page local states
-  const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
+  const [viewMode, setViewMode] = useState<'grid' | 'list' | 'kanban' | 'table' | 'calendar'>('kanban');
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
   const [editingTask, setEditingTask] = useState<Task | null>(null);
+  
+  // Calendar month-year navigation states
+  const [calendarDate, setCalendarDate] = useState(new Date());
+  const currentMonth = calendarDate.getMonth();
+  const currentYear = calendarDate.getFullYear();
+
+  const handlePrevMonth = () => {
+    setCalendarDate(new Date(currentYear, currentMonth - 1, 1));
+  };
+
+  const handleNextMonth = () => {
+    setCalendarDate(new Date(currentYear, currentMonth + 1, 1));
+  };
+
+  const monthNames = [
+    "January", "February", "March", "April", "May", "June",
+    "July", "August", "September", "October", "November", "December"
+  ];
+  const daysOfWeek = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   
   // Users list state (for assignment dropdown)
   const [users, setUsers] = useState<User[]>([]);
@@ -59,7 +78,7 @@ export default function TasksPage() {
   const fetchUsers = async () => {
     try {
       const response = await api.get('/users');
-      setUsers(response.data);
+      setUsers(response.data.data || []);
     } catch (err) {
       console.error(err);
     }
@@ -159,6 +178,22 @@ export default function TasksPage() {
     addToast('Task Copied', `Successfully duplicated task "${name}"`, 'success');
   };
 
+  const handleDrop = async (e: React.DragEvent, targetStatus: string) => {
+    e.preventDefault();
+    const taskId = e.dataTransfer.getData("taskId");
+    if (!taskId) return;
+    try {
+      const task = tasks.find((t) => t.id === taskId);
+      if (!task) return;
+      if (task.status === targetStatus) return;
+      
+      await updateTask(taskId, { status: targetStatus as any });
+      addToast("Status Updated", `Moved task to ${targetStatus}`, "success");
+    } catch (err: any) {
+      addToast("Update Failed", err.response?.data?.message || "Failed to update status", "error");
+    }
+  };
+
   // Bulk actions
   const handleToggleSelectTask = (id: string) => {
     setSelectedTaskIds((prev) => 
@@ -209,6 +244,18 @@ export default function TasksPage() {
     }
   };
 
+  const todoTasks = tasks.filter((t) => t.status === 'TODO');
+  const inProgressTasks = tasks.filter((t) => t.status === 'IN_PROGRESS');
+  const completedTasks = tasks.filter((t) => t.status === 'COMPLETED');
+  const cancelledTasks = tasks.filter((t) => t.status === 'CANCELLED');
+
+  const kanbanColumns = [
+    { title: 'To Do', status: 'TODO', tasks: todoTasks, badgeColor: 'bg-indigo-500', textColor: 'text-indigo-600 dark:text-indigo-400', cardBorderColor: 'border-indigo-100 dark:border-indigo-900/30' },
+    { title: 'In Progress', status: 'IN_PROGRESS', tasks: inProgressTasks, badgeColor: 'bg-sky-500', textColor: 'text-sky-600 dark:text-sky-400', cardBorderColor: 'border-sky-100 dark:border-sky-900/30' },
+    { title: 'Completed', status: 'COMPLETED', tasks: completedTasks, badgeColor: 'bg-emerald-500', textColor: 'text-emerald-600 dark:text-emerald-400', cardBorderColor: 'border-emerald-100 dark:border-emerald-900/30' },
+    { title: 'Cancelled', status: 'CANCELLED', tasks: cancelledTasks, badgeColor: 'bg-rose-500', textColor: 'text-rose-600 dark:text-rose-400', cardBorderColor: 'border-rose-100 dark:border-rose-900/30' },
+  ];
+
   return (
     <div className="min-h-screen flex bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors duration-200">
       <Sidebar />
@@ -227,18 +274,41 @@ export default function TasksPage() {
             </div>
             
             <div className="flex items-center gap-3">
-              <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-1 flex">
+              <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-1 flex items-center gap-0.5">
+                <button
+                  onClick={() => setViewMode('kanban')}
+                  className={`p-1.5 rounded-lg transition-colors cursor-pointer ${viewMode === 'kanban' ? 'bg-indigo-50 text-indigo-650 dark:bg-indigo-950/40 dark:text-indigo-400' : 'text-slate-400 hover:text-slate-700 dark:hover:text-slate-300'}`}
+                  title="Kanban Board"
+                >
+                  <Columns className="w-4 h-4" />
+                </button>
                 <button
                   onClick={() => setViewMode('grid')}
-                  className={`p-1.5 rounded-lg transition-colors ${viewMode === 'grid' ? 'bg-indigo-50 text-indigo-650 dark:bg-indigo-950/40 dark:text-indigo-400' : 'text-slate-400 hover:text-slate-700'}`}
+                  className={`p-1.5 rounded-lg transition-colors cursor-pointer ${viewMode === 'grid' ? 'bg-indigo-50 text-indigo-650 dark:bg-indigo-950/40 dark:text-indigo-400' : 'text-slate-400 hover:text-slate-700 dark:hover:text-slate-300'}`}
+                  title="Grid View"
                 >
                   <Grid className="w-4 h-4" />
                 </button>
                 <button
                   onClick={() => setViewMode('list')}
-                  className={`p-1.5 rounded-lg transition-colors ${viewMode === 'list' ? 'bg-indigo-50 text-indigo-650 dark:bg-indigo-950/40 dark:text-indigo-400' : 'text-slate-400 hover:text-slate-700'}`}
+                  className={`p-1.5 rounded-lg transition-colors cursor-pointer ${viewMode === 'list' ? 'bg-indigo-50 text-indigo-650 dark:bg-indigo-950/40 dark:text-indigo-400' : 'text-slate-400 hover:text-slate-700 dark:hover:text-slate-300'}`}
+                  title="List View"
                 >
                   <List className="w-4 h-4" />
+                </button>
+                <button
+                  onClick={() => setViewMode('table')}
+                  className={`p-1.5 rounded-lg transition-colors cursor-pointer ${viewMode === 'table' ? 'bg-indigo-50 text-indigo-650 dark:bg-indigo-950/40 dark:text-indigo-400' : 'text-slate-400 hover:text-slate-700 dark:hover:text-slate-300'}`}
+                  title="Table View"
+                >
+                  <Table className="w-4 h-4" />
+                </button>
+                <button
+                  onClick={() => setViewMode('calendar')}
+                  className={`p-1.5 rounded-lg transition-colors cursor-pointer ${viewMode === 'calendar' ? 'bg-indigo-50 text-indigo-650 dark:bg-indigo-950/40 dark:text-indigo-400' : 'text-slate-400 hover:text-slate-700 dark:hover:text-slate-300'}`}
+                  title="Calendar View"
+                >
+                  <Calendar className="w-4 h-4" />
                 </button>
               </div>
 
@@ -404,6 +474,85 @@ export default function TasksPage() {
                 No active tasks match your search options. Try clearing filters or create a new task above.
               </p>
             </div>
+          ) : viewMode === 'kanban' ? (
+            
+            /* Kanban Board Layout */
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-6 items-start overflow-x-auto pb-4 select-none min-w-[800px] md:min-w-0">
+              {kanbanColumns.map((col) => (
+                <div
+                  key={col.status}
+                  onDragOver={(e) => e.preventDefault()}
+                  onDrop={(e) => handleDrop(e, col.status)}
+                  className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-100/50 dark:bg-slate-900/30 p-4 flex flex-col min-h-[500px]"
+                >
+                  <div className="flex justify-between items-center mb-4 pb-2 border-b border-slate-200 dark:border-slate-850">
+                    <span className="text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-350 flex items-center gap-2">
+                      <span className={`w-2.5 h-2.5 rounded-full ${col.badgeColor}`} />
+                      {col.title} ({col.tasks.length})
+                    </span>
+                  </div>
+
+                  <div className="space-y-3 flex-1 overflow-y-auto max-h-[calc(100vh-320px)] pr-1">
+                    {col.tasks.length === 0 ? (
+                      <div className="h-28 border border-dashed border-slate-250 dark:border-slate-850 rounded-xl flex items-center justify-center p-4 text-center text-[10px] text-slate-400">
+                        Drag tasks here
+                      </div>
+                    ) : (
+                      col.tasks.map((task) => (
+                        <div
+                          key={task.id}
+                          draggable
+                          onDragStart={(e) => e.dataTransfer.setData("taskId", task.id)}
+                          className={`p-4 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm hover:shadow transition-all cursor-grab active:cursor-grabbing group relative ${task.isDeleted ? 'border-dashed border-rose-350 bg-rose-50/5' : ''}`}
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <h4 className={`text-xs font-bold truncate pr-2 ${task.status === 'COMPLETED' ? 'line-through text-slate-400 dark:text-slate-500' : ''}`}>
+                              {task.title}
+                            </h4>
+                            <span className={`text-[8px] font-extrabold px-1.5 py-0.5 rounded border uppercase shrink-0 ${getPriorityBadgeClass(task.priority)}`}>
+                              {task.priority}
+                            </span>
+                          </div>
+                          <p className="text-[10px] text-slate-500 dark:text-slate-450 mt-1.5 line-clamp-2 leading-relaxed">
+                            {task.description}
+                          </p>
+
+                          <div className="mt-4 pt-2 border-t border-slate-100 dark:border-slate-850 flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-1.5 min-w-0">
+                              <div className="w-5 h-5 rounded-full bg-indigo-50 dark:bg-indigo-950 flex items-center justify-center font-bold text-[9px] text-indigo-650 shrink-0">
+                                {task.assignedUser ? task.assignedUser.name.charAt(0) : '?'}
+                              </div>
+                              <span className="text-[9px] text-slate-400 truncate font-semibold">
+                                {task.assignedUser ? task.assignedUser.name : 'Unassigned'}
+                              </span>
+                            </div>
+
+                            <div className="flex items-center gap-0.5 shrink-0">
+                              <Link
+                                href={`/tasks/${task.id}`}
+                                className="p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors"
+                                title="View Details"
+                              >
+                                <Eye className="w-3.5 h-3.5" />
+                              </Link>
+                              {!task.isDeleted && (
+                                <button
+                                  onClick={() => handleOpenEditModal(task)}
+                                  className="p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors"
+                                  title="Edit"
+                                >
+                                  <Edit3 className="w-3.5 h-3.5" />
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
           ) : viewMode === 'grid' ? (
             
             /* Grid Layout */
@@ -519,16 +668,128 @@ export default function TasksPage() {
                 </motion.div>
               ))}
             </div>
-          ) : (
+          ) : viewMode === 'list' ? (
             
-            /* List Layout (Table) */
+            /* List Layout - Modern Horizontal Rows */
+            <div className="space-y-3">
+              {tasks.map((task) => (
+                <div
+                  key={task.id}
+                  className={`p-4 bg-white dark:bg-slate-900 rounded-2xl border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 hover:shadow-md transition-all ${
+                    task.isDeleted 
+                      ? 'border-dashed border-rose-350 bg-rose-50/5' 
+                      : 'border-slate-200 dark:border-slate-800'
+                  }`}
+                >
+                  <div className="flex items-center gap-3.5 w-full sm:w-auto">
+                    <button
+                      onClick={() => handleToggleSelectTask(task.id)}
+                      className="text-slate-400 hover:text-indigo-650 transition-colors cursor-pointer shrink-0"
+                    >
+                      {selectedTaskIds.includes(task.id) ? (
+                        <CheckSquare className="w-5 h-5 text-indigo-600" />
+                      ) : (
+                        <Square className="w-5 h-5" />
+                      )}
+                    </button>
+                    
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <h4 className={`text-sm font-bold truncate ${task.status === 'COMPLETED' ? 'line-through text-slate-400 dark:text-slate-500' : 'text-slate-800 dark:text-slate-200'}`}>
+                          {task.title}
+                        </h4>
+                        <span className={`text-[8px] font-extrabold px-1.5 py-0.5 rounded border uppercase tracking-wider shrink-0 ${getPriorityBadgeClass(task.priority)}`}>
+                          {task.priority}
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-550 dark:text-slate-400 mt-1 line-clamp-1 leading-relaxed">
+                        {task.description || "No description"}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-4 flex-wrap justify-between w-full sm:w-auto text-[10px] font-semibold text-slate-550 dark:text-slate-400">
+                    <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${getStatusColorClass(task.status)}`}>
+                      {task.status.replace('_', ' ')}
+                    </span>
+                    
+                    <span className="px-2 py-1 rounded bg-slate-100 dark:bg-slate-800 flex items-center gap-1.5 uppercase tracking-wider text-[9px] font-bold">
+                      <Tag className="w-3 h-3 text-indigo-500" /> {task.category}
+                    </span>
+
+                    {task.dueDate && (
+                      <span className="px-2 py-1 rounded bg-slate-100 dark:bg-slate-800 flex items-center gap-1.5">
+                        <Calendar className="w-3 h-3 text-rose-500" /> 
+                        {new Date(task.dueDate).toLocaleDateString([], { month: 'short', day: 'numeric' })}
+                      </span>
+                    )}
+                    
+                    <div className="flex items-center gap-2">
+                      <div className="w-5.5 h-5.5 rounded-xl bg-indigo-55/60 dark:bg-indigo-950 flex items-center justify-center font-bold text-[9px] text-indigo-650 dark:text-indigo-400 border border-indigo-100/50 dark:border-indigo-850 shrink-0">
+                        {task.assignedUser ? task.assignedUser.name.charAt(0) : '?'}
+                      </div>
+                      <span className="text-[10px] text-slate-500 dark:text-slate-400 font-semibold truncate max-w-[80px]">
+                        {task.assignedUser ? task.assignedUser.name : 'Unassigned'}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-1 border-l border-slate-150 dark:border-slate-800 pl-3.5 shrink-0 ml-auto sm:ml-0">
+                      <Link
+                        href={`/tasks/${task.id}`}
+                        className="p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors"
+                        title="Details"
+                      >
+                        <Eye className="w-4 h-4" />
+                      </Link>
+                      
+                      {!task.isDeleted ? (
+                        <>
+                          <button
+                            onClick={() => handleOpenEditModal(task)}
+                            className="p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors cursor-pointer"
+                            title="Edit"
+                          >
+                            <Edit3 className="w-4 h-4" />
+                          </button>
+                          <button
+                            onClick={() => handleDuplicate(task.id, task.title)}
+                            className="p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors cursor-pointer"
+                            title="Duplicate"
+                          >
+                            <Copy className="w-4 h-4" />
+                          </button>
+                          <button
+                            onClick={() => handleSingleDelete(task.id, task.title)}
+                            className="p-1 text-slate-450 hover:text-rose-600 transition-colors cursor-pointer"
+                            title="Move to trash"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </>
+                      ) : (
+                        <button
+                          onClick={() => handleSingleRestore(task.id, task.title)}
+                          className="p-1 text-indigo-500 hover:text-indigo-750 transition-colors cursor-pointer"
+                          title="Restore task"
+                        >
+                          <RotateCcw className="w-4 h-4" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : viewMode === 'table' ? (
+            
+            /* Table Layout */
             <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden text-xs">
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                   <thead>
                     <tr className="bg-slate-50 dark:bg-slate-950 border-b border-slate-250/60 dark:border-slate-800/60 font-bold text-slate-500 uppercase tracking-wider">
                       <th className="p-4 w-12 text-center">
-                        <button onClick={handleToggleSelectAll} className="text-slate-400">
+                        <button onClick={handleToggleSelectAll} className="text-slate-450 cursor-pointer">
                           {selectedTaskIds.length === tasks.length ? (
                             <CheckSquare className="w-4.5 h-4.5 text-indigo-600" />
                           ) : (
@@ -551,7 +812,7 @@ export default function TasksPage() {
                         <td className="p-4 text-center">
                           <button 
                             onClick={() => handleToggleSelectTask(task.id)}
-                            className="text-slate-400 hover:text-indigo-650 transition-colors"
+                            className="text-slate-400 hover:text-indigo-650 transition-colors cursor-pointer"
                           >
                             {selectedTaskIds.includes(task.id) ? (
                               <CheckSquare className="w-4 h-4 text-indigo-600" />
@@ -579,7 +840,7 @@ export default function TasksPage() {
                         <td className="p-4 uppercase font-semibold tracking-wider text-[10px] text-slate-500">
                           {task.category}
                         </td>
-                        <td className="p-4 text-slate-600 dark:text-slate-400 font-semibold">
+                        <td className="p-4 text-slate-650 dark:text-slate-400 font-semibold">
                           {task.dueDate ? new Date(task.dueDate).toLocaleDateString([], { month: 'short', day: 'numeric' }) : 'No Date'}
                         </td>
                         <td className="p-4">
@@ -606,21 +867,21 @@ export default function TasksPage() {
                               <>
                                 <button 
                                   onClick={() => handleOpenEditModal(task)}
-                                  className="p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors"
+                                  className="p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors cursor-pointer"
                                   title="Edit"
                                 >
                                   <Edit3 className="w-4 h-4" />
                                 </button>
                                 <button 
                                   onClick={() => handleDuplicate(task.id, task.title)}
-                                  className="p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors"
+                                  className="p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors cursor-pointer"
                                   title="Duplicate"
                                 >
                                   <Copy className="w-4 h-4" />
                                 </button>
                                 <button 
                                   onClick={() => handleSingleDelete(task.id, task.title)}
-                                  className="p-1.5 text-slate-400 hover:text-rose-650 transition-colors"
+                                  className="p-1.5 text-slate-400 hover:text-rose-650 transition-colors cursor-pointer"
                                   title="Delete"
                                 >
                                   <Trash2 className="w-4 h-4" />
@@ -629,7 +890,7 @@ export default function TasksPage() {
                             ) : (
                               <button 
                                 onClick={() => handleSingleRestore(task.id, task.title)}
-                                className="p-1.5 text-indigo-500 hover:text-indigo-750 transition-colors"
+                                  className="p-1.5 text-indigo-500 hover:text-indigo-750 transition-colors cursor-pointer"
                                 title="Restore"
                               >
                                 <RotateCcw className="w-4 h-4" />
@@ -641,6 +902,99 @@ export default function TasksPage() {
                     ))}
                   </tbody>
                 </table>
+              </div>
+            </div>
+          ) : (
+            
+            /* Calendar Month View Layout */
+            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm space-y-4">
+              <div className="flex items-center justify-between">
+                <h3 className="font-extrabold text-sm text-slate-800 dark:text-slate-200 uppercase tracking-wide">
+                  {monthNames[currentMonth]} {currentYear}
+                </h3>
+                <div className="flex gap-2">
+                  <button
+                    onClick={handlePrevMonth}
+                    className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-850 cursor-pointer text-slate-550 dark:text-slate-400"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+                  <button
+                    onClick={handleNextMonth}
+                    className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-850 cursor-pointer text-slate-550 dark:text-slate-400"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-7 gap-2 text-center text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                {daysOfWeek.map((day) => (
+                  <div key={day} className="py-1">{day}</div>
+                ))}
+              </div>
+
+              <div className="grid grid-cols-7 gap-2">
+                {(() => {
+                  const cells = [];
+                  const firstDayIndex = new Date(currentYear, currentMonth, 1).getDay();
+                  const totalDays = new Date(currentYear, currentMonth + 1, 0).getDate();
+                  
+                  // Empty blocks for first week
+                  for (let i = 0; i < firstDayIndex; i++) {
+                    cells.push(<div key={`empty-${i}`} className="min-h-[100px] border border-transparent" />);
+                  }
+
+                  // Day cells
+                  for (let d = 1; d <= totalDays; d++) {
+                    const isCellToday = new Date().getDate() === d && new Date().getMonth() === currentMonth && new Date().getFullYear() === currentYear;
+                    const dayTasks = tasks.filter((task) => {
+                      if (!task.dueDate) return false;
+                      const date = new Date(task.dueDate);
+                      return date.getDate() === d && date.getMonth() === currentMonth && date.getFullYear() === currentYear;
+                    });
+
+                    cells.push(
+                      <div 
+                        key={`day-${d}`} 
+                        onClick={() => {
+                          const monthStr = String(currentMonth + 1).padStart(2, '0');
+                          const dayStr = String(d).padStart(2, '0');
+                          setDueDate(`${currentYear}-${monthStr}-${dayStr}T12:00`);
+                          handleOpenCreateModal();
+                        }}
+                        className={`min-h-[105px] bg-slate-50/50 hover:bg-slate-100/60 dark:bg-slate-950/20 dark:hover:bg-slate-950/40 border border-slate-200 dark:border-slate-850 rounded-xl p-2 flex flex-col justify-between cursor-pointer transition-all hover:scale-[1.01] hover:shadow-sm ${
+                          isCellToday ? 'ring-2 ring-indigo-500 bg-indigo-50/10 dark:bg-indigo-950/25' : ''
+                        }`}
+                      >
+                        <span className={`text-[10px] font-extrabold ${isCellToday ? 'text-indigo-650 dark:text-indigo-400' : 'text-slate-400'} self-end`}>
+                          {d}
+                        </span>
+                        <div className="flex-1 overflow-y-auto space-y-1 mt-1.5 max-h-[70px] pr-0.5 scrollbar-none">
+                          {dayTasks.map((task) => (
+                            <div
+                              key={task.id}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                router.push(`/tasks/${task.id}`);
+                              }}
+                              className={`px-1 py-0.5 rounded text-[8px] font-bold truncate tracking-wider uppercase select-none cursor-pointer border ${
+                                task.status === 'COMPLETED'
+                                  ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-400 border-emerald-100 dark:border-emerald-900/30'
+                                  : task.priority === 'CRITICAL'
+                                  ? 'bg-rose-50 text-rose-700 dark:bg-rose-950/30 dark:text-rose-455 border-rose-100 dark:border-rose-900/30 animate-pulse'
+                                  : 'bg-indigo-55/65 text-indigo-700 dark:bg-indigo-950/30 dark:text-indigo-400 border-indigo-100 dark:border-indigo-900/30'
+                              }`}
+                            >
+                              {task.title}
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  }
+                  return cells;
+                })()}
               </div>
             </div>
           )}

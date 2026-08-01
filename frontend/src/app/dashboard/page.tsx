@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useTaskStore } from '../../store/useTaskStore';
+import { useProjectStore } from '../../store/useProjectStore';
 import { Sidebar } from '../../components/Sidebar';
 import { Header } from '../../components/Header';
 import Link from 'next/link';
@@ -21,6 +22,7 @@ export default function DashboardPage() {
   const router = useRouter();
   const { isAuthenticated, user, theme } = useAuthStore();
   const { dashboardData, dashboardLoading, fetchDashboardStats } = useTaskStore();
+  const { activeProject } = useProjectStore();
 
   useEffect(() => {
     if (!isAuthenticated) {
@@ -28,7 +30,7 @@ export default function DashboardPage() {
     } else {
       fetchDashboardStats();
     }
-  }, [isAuthenticated, router, fetchDashboardStats]);
+  }, [isAuthenticated, router, fetchDashboardStats, activeProject]);
 
   if (!isAuthenticated || !user) {
     return (

@@ -43,12 +43,10 @@ export default function RegisterPage() {
     setLoading(true);
     try {
       const response = await api.post('/auth/register', data);
-      const { accessToken, refreshToken, user } = response.data;
+      const { user } = response.data.data;
       
-      setTokens(accessToken, refreshToken, user);
-      addToast('Account Created!', `Welcome to TaskFlow Pro, ${user.name}!`, 'success');
-      
-      router.push('/dashboard');
+      addToast('Verification Sent!', `Registration successful! A verification email has been sent to ${user.email}.`, 'success');
+      router.push('/login');
     } catch (err: any) {
       console.error(err);
       const errMsg = err.response?.data?.message || 'Registration failed. Try a different email.';

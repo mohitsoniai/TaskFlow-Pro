@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { api } from '../lib/axios';
+import { useProjectStore } from './useProjectStore';
 
 export interface Task {
   id: string;
@@ -68,6 +69,7 @@ interface TaskFilters {
   page?: number;
   limit?: number;
   includeDeleted?: boolean;
+  project?: string;
 }
 
 interface TaskState {
@@ -108,6 +110,7 @@ const defaultFilters: TaskFilters = {
   page: 1,
   limit: 10,
   includeDeleted: false,
+  project: '',
 };
 
 export const useTaskStore = create<TaskState>((set, get) => ({
@@ -136,11 +139,12 @@ export const useTaskStore = create<TaskState>((set, get) => ({
       });
 
       const response = await api.get('/tasks', { params: cleanParams });
+      const resData = response.data.data || {};
       set({
-        tasks: response.data.tasks,
-        total: response.data.total,
-        page: response.data.page,
-        totalPages: response.data.totalPages,
+        tasks: resData.tasks || [],
+        total: resData.total || 0,
+        page: resData.page || 1,
+        totalPages: resData.totalPages || 1,
       });
     } catch (error) {
       console.error('Error fetching tasks', error);
@@ -152,8 +156,10 @@ export const useTaskStore = create<TaskState>((set, get) => ({
   fetchDashboardStats: async () => {
     set({ dashboardLoading: true });
     try {
-      const response = await api.get('/tasks/dashboard');
-      set({ dashboardData: response.data });
+      const activeProject = useProjectStore.getState().activeProject;
+      const params = activeProject ? { project: activeProject._id } : {};
+      const response = await api.get('/tasks/dashboard', { params });
+      set({ dashboardData: response.data.data || null });
     } catch (error) {
       console.error('Error fetching dashboard stats', error);
     } finally {
@@ -165,7 +171,7 @@ export const useTaskStore = create<TaskState>((set, get) => ({
     set({ taskDetailsLoading: true });
     try {
       const response = await api.get(`/tasks/${id}`);
-      set({ selectedTask: response.data });
+      set({ selectedTask: response.data.data || null });
     } catch (error) {
       console.error('Error fetching task detail', error);
       set({ selectedTask: null });
@@ -179,7 +185,7 @@ export const useTaskStore = create<TaskState>((set, get) => ({
       const response = await api.post('/tasks', dto);
       get().fetchTasks();
       get().fetchDashboardStats();
-      return response.data;
+      return response.data.data;
     } catch (error) {
       console.error('Error creating task', error);
       throw error;
@@ -194,7 +200,7 @@ export const useTaskStore = create<TaskState>((set, get) => ({
       if (get().selectedTask?.id === id) {
         get().fetchTaskById(id);
       }
-      return response.data;
+      return response.data.data;
     } catch (error) {
       console.error('Error updating task', error);
       throw error;
@@ -272,7 +278,7 @@ export const useTaskStore = create<TaskState>((set, get) => ({
           return {
             selectedTask: {
               ...state.selectedTask,
-              comments: [...state.selectedTask.comments, response.data],
+              comments: [...state.selectedTask.comments, response.data.data],
             },
           };
         });

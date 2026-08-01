@@ -1,0 +1,22 @@
+# Environment files
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+# Dependency directories (fallback)
+node_modules/
+
+# Local databases / Docker volumes
+.mongo-data/
+postgres_data/
+
+# IDE files
+.vscode/
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?

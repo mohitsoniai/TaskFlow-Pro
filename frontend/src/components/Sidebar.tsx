@@ -11,24 +11,50 @@ import {
   Info, 
   LogOut,
   ChevronRight,
-  Code
+  Code,
+  Layers
 } from 'lucide-react';
 import { useAuthStore } from '../store/useAuthStore';
 import { useToastStore } from '../store/useToastStore';
+import { useProjectStore } from '../store/useProjectStore';
+import { useTaskStore } from '../store/useTaskStore';
 
 export const Sidebar: React.FC = () => {
   const pathname = usePathname();
   const router = useRouter();
   const { logout, user } = useAuthStore();
   const { addToast } = useToastStore();
+  
+  const { projects, activeProject, setActiveProject, fetchProjects } = useProjectStore();
+  const { setFilters } = useTaskStore();
+
+  React.useEffect(() => {
+    if (user) {
+      fetchProjects();
+    }
+  }, [fetchProjects, user]);
 
   const menuItems = [
     { name: 'Dashboard', path: '/dashboard', icon: <LayoutDashboard className="w-5 h-5" /> },
     { name: 'Tasks Board', path: '/tasks', icon: <CheckSquare className="w-5 h-5" /> },
+    { name: 'Projects & Teams', path: '/projects', icon: <Layers className="w-5 h-5" /> },
     { name: 'Profile', path: '/profile', icon: <User className="w-5 h-5" /> },
     { name: 'Settings', path: '/settings', icon: <Settings className="w-5 h-5" /> },
     { name: 'About Dev', path: '/about', icon: <Info className="w-5 h-5" /> },
   ];
+
+  const handleProjectChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    if (e.target.value === 'all') {
+      setActiveProject(null);
+      setFilters({ project: '', page: 1 });
+    } else {
+      const selected = projects.find((p) => p._id === e.target.value);
+      if (selected) {
+        setActiveProject(selected);
+        setFilters({ project: selected._id, page: 1 });
+      }
+    }
+  };
 
   const handleLogout = () => {
     logout();
@@ -48,6 +74,25 @@ export const Sidebar: React.FC = () => {
           <span className="font-extrabold tracking-tight text-slate-800 dark:text-slate-100">
             TaskFlow <span className="text-indigo-600 dark:text-indigo-400 font-medium">Pro</span>
           </span>
+        </div>
+
+        {/* Project Switcher */}
+        <div className="px-4 pt-4 pb-2 border-b border-slate-200/50 dark:border-slate-800/50">
+          <label className="text-[10px] uppercase tracking-widest font-extrabold text-slate-400 dark:text-slate-500 block mb-1.5 px-2">
+            Workspace Project
+          </label>
+          <select
+            value={activeProject?._id || 'all'}
+            onChange={handleProjectChange}
+            className="w-full h-10 px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-750 dark:bg-slate-950 dark:border-slate-850 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer"
+          >
+            <option value="all">All Projects (Personal)</option>
+            {projects.map((p) => (
+              <option key={p._id} value={p._id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
         </div>
 
         {/* Menu Navigation */}

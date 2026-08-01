@@ -38,7 +38,7 @@ export default function LoginPage() {
     setLoading(true);
     try {
       const response = await api.post('/auth/login', data);
-      const { accessToken, refreshToken, user } = response.data;
+      const { accessToken, refreshToken, user } = response.data.data;
       
       setTokens(accessToken, refreshToken, user);
       addToast('Welcome Back!', `Logged in successfully as ${user.name}`, 'success');
@@ -107,9 +107,9 @@ export default function LoginPage() {
             <div className="space-y-1.5">
               <div className="flex justify-between items-center">
                 <label className="text-xs font-bold text-slate-500 uppercase tracking-wider">Password</label>
-                <a href="#" className="text-xs font-semibold text-indigo-650 dark:text-indigo-400 hover:underline">
+                <Link href="/forgot-password" className="text-xs font-semibold text-indigo-650 dark:text-indigo-400 hover:underline">
                   Forgot Password?
-                </a>
+                </Link>
               </div>
               <div className="relative">
                 <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400">

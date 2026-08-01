@@ -29,8 +29,9 @@ export const Header: React.FC = () => {
     setLoading(true);
     try {
       const response = await api.get('/notifications');
-      setNotifications(response.data);
-      setUnreadCount(response.data.filter((n: any) => !n.isRead).length);
+      const data = response.data.data || [];
+      setNotifications(data);
+      setUnreadCount(data.filter((n: any) => !n.isRead).length);
     } catch (err) {
       console.error('Error fetching notifications', err);
     } finally {

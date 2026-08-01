@@ -1,157 +1,179 @@
 # TaskFlow Pro 🚀
 
-**TaskFlow Pro** is a production-ready, full-stack Task Management SaaS application built with Next.js 15+ (using App Router, Turbopack, and Tailwind CSS v4) and NestJS. Real-time updates are driven by Socket.IO, with data storage managed via Prisma ORM on a PostgreSQL database.
+**TaskFlow Pro** is an enterprise-grade, production-ready, full-stack Task & Project Management SaaS platform built using the MERN stack. Designed with a clean MVC Clean Architecture backend and a modern glassmorphic Next.js frontend, this application provides teams with real-time updates, security protection, and rich analytics widgets.
 
 **Developed by MOHIT SWARNKAR**
 
 ---
 
-## 🏗️ Architecture Layout
-
-The application is structured as a monorepo containing a separate frontend client and a backend server:
+## 🏗️ System Architecture
 
 ```
-[Client App] (Next.js 15+, Zustand, Recharts, Framer Motion)
-     │
-     ├─ (REST API HTTP Requests) ──► [Backend API] (NestJS + Swagger + Prisma) ──► [PostgreSQL]
-     │                                     ▲
-     └─ (WebSocket Handshake) ─────────────┘ (Socket.IO Real-time Events Gateway)
-```
-
----
-
-## 📂 Folder Structure
-
-```
-taskflow-pro/
-├── docker-compose.yml          # Local PostgreSQL Container Config
-├── README.md                   # System Documentation
-├── backend/                    # NestJS API Engine
-│   ├── prisma/
-│   │   └── schema.prisma       # Database Models (User, Task, Comment, Notification, ActivityLog)
-│   ├── src/
-│   │   ├── main.ts             # API Gateway Bootstrapper
-│   │   ├── app.module.ts       # Main Application Binder
-│   │   ├── auth/               # Passport JWT Authentication & Roles Guard
-│   │   ├── tasks/              # Task CRUD, Metrics, and Bulk Operations
-│   │   ├── comments/           # Task Comment Threads
-│   │   ├── notifications/      # Realtime User Notifications
-│   │   ├── realtime/           # Socket.IO Event Gateways
-│   │   ├── activity-logs/      # Audit Activity Log Stream
-│   │   └── common/filters/     # Exception and Database Validation Filters
-│   └── package.json
-└── frontend/                   # Next.js App Router Client
-    ├── src/
-    │   ├── app/                # Layout & App Router Pages (Dashboard, Tasks, About, Profile, Settings)
-    │   ├── components/         # Reusable UI elements (Sidebar, Header, Toaster, ThemeProvider)
-    │   ├── hooks/              # Custom Hooks (useSocket real-time hook)
-    │   ├── lib/                # Global configurations (Axios Interceptors client)
-    │   └── store/              # State management (useAuthStore, useTaskStore, useToastStore)
-    └── package.json
+┌────────────────────────────────────────────────────────┐
+│                   Next.js Frontend Client              │
+│  (React 19, Zustand, Framer Motion, Recharts, Tailwind)│
+└──────────────────────────┬─────────────────────────────┘
+                           │
+             ┌─────────────┴─────────────┐
+      (REST HTTP APIs)            (Socket.IO WebSockets)
+             │                           │
+┌────────────▼───────────────────────────▼───────────────┐
+│                    Express.js MVC API                  │
+│       (Helmet, Winston, rate-limits, validation)       │
+└──────────────────────────┬─────────────────────────────┘
+                           │
+                     (Mongoose ODM)
+                           │
+ ┌─────────────────────────▼─────────────────────────────┐
+ │                    MongoDB Database                    │
+ │    (Local Instance / Atlas Cloud, structured indexes)  │
+ └───────────────────────────────────────────────────────┘
 ```
 
 ---
 
 ## ⚡ Key Features
 
-* **JWT Authentication**: Register, Login, Token Refresh flow, and Role-Based Access Control (Admin / User).
-* **Interactive SaaS Dashboard**: Displays task counts (Total, Completed, Pending, Overdue, Today's tasks) and Recharts charts (weekly productivity, status shares, category loads).
-* **Sophisticated Task Operations**: Supports Create, Update, Soft-delete/Restore, Duplicate, and Bulk Operations (Bulk delete, Bulk complete).
-* **Realtime Syncing**: Emits socket events to sync tasks lists and dashboard widgets on connected clients instantly.
-* **Audit Activity Logs**: Detailed chronological logs showing who performed what action on every task.
-* **Responsive Styling**: Crafted using Tailwind CSS v4 and glassmorphism styling parameters. Matches systems themes (Light & Dark modes) dynamically.
+*   **JWT Multi-Token Authentication**: Features registration, login with password hashing, secure token refresh flow (Access/Refresh Tokens), email verification, forgot/reset password pages, and role-based permissions (Admin / User).
+*   **Tasks Board View Modes**: Exposes 4 distinct layouts for tracking sprint backlogs:
+    *   **Kanban Board with Drag & Drop**: Fully interactive sprint board with HTML5 Drag & Drop capability to quickly transition task statuses.
+    *   **Interactive Month Calendar**: Pure React month grid displaying task deadlines as colored, clickable pills. Allows clicking empty dates to create a task with pre-filled due date!
+    *   **Compact List View**: Streamlined row cards focusing on descriptions, categories, assignees, and quick controls.
+    *   **Tabular Table View**: Structured data table showing sorting indexes, status colors, priority tags, and row actions.
+*   **Task Management (CRUD+)**: Pagination, sorting, filter mappings, labels/tags, soft deletion (trash bin), duplicating, and bulk status/delete actions.
+*   **Project & Team Spaces**: Create workspaces, invite teammates via email, assign members to tasks, and filter dashboard and task consoles per project.
+*   **Profile Settings Panel**: Integrated form system using React Hook Form + Zod for:
+    *   **Profile Edits**: Change display name, phone, and upload/crop profile avatar pictures (Multer + Cloudinary / Local storage upload).
+    *   **Account Security**: Change account password securely.
+*   **Nodemailer Integration**: Automatically sends system emails for account verification, password resets, and team workspace invitations.
+*   **Robust Security Shield**: Pre-configured Helmet headers, Express rate-limiters, MongoDB Query Sanitization, and CORS options.
+*   **Automated Testing Suite**: Full API integration testing suite using Jest & Supertest to verify server performance.
+*   **Swagger API Playground**: Automatic endpoint documentation sandbox available at `/api-docs`.
+
+---
+
+## 📂 Project Structure
+
+```
+taskflow-pro/
+├── README.md                   # Global System Manual
+├── docker-compose.yml          # Container configuration (MongoDB)
+├── server.js (Root)            # Connection verification helper
+├── backend/                    # Express.js REST API
+│   ├── config/                 # DB, Swagger, Email, and Upload Configs
+│   ├── controllers/            # Request Handlers (Auth, User, Task, Project, Comment)
+│   ├── middleware/             # Auth JWT, RBAC, Validation & Error Catchers
+│   ├── models/                 # Mongoose Schemas (User, Task, Project, Comment, Alert)
+│   ├── routes/                 # Express Endpoint Routers
+│   ├── services/               # Nodemailer & Cloudinary Uplink Engines
+│   ├── validators/             # express-validator Rules
+│   ├── utils/                  # Winston logger, custom ApiError, and ApiResponse helpers
+│   ├── uploads/                # Local attachment uploads fallback
+│   ├── logs/                   # System error and combined log files
+│   ├── app_test_instance.js    # Port-free Express App setup for Supertest
+│   ├── test/                   # Jest API integration tests
+│   └── server.js               # Express Server & Socket.io bootstrapper
+└── frontend/                   # Next.js 16 Client App
+    ├── src/
+    │   ├── app/                # Next.js App Router (Dashboard, Tasks, Projects, Settings, Verify Email)
+    │   ├── components/         # Glassmorphic UI (Sidebar, Header, Cards)
+    │   ├── store/              # Zustand Stores (Auth, Task, Project)
+    │   └── lib/                # Axios instance with Interceptors
+    └── package.json
+```
 
 ---
 
 ## 🔧 Installation & Setup
 
 ### Prerequisites
-* Node.js v20+
-* NPM or PNPM
-* Docker (Optional, for running PostgreSQL database container)
+*   Node.js v20+
+*   NPM or PNPM
+*   MongoDB installed locally and running on port `27017`
 
-### Step 1: Clone the workspace
-Ensure your project files are situated inside the `TaskFlow Pro/` directory.
+### Step 1: Start MongoDB
+Ensure MongoDB is running locally. Connection target:
+`mongodb://127.0.0.1:27017/taskflowpro`
 
-### Step 2: Spin up local Database (Docker)
-In the project root, run:
-```bash
-docker-compose up -d
+### Step 2: Configure Environment Variables
+
+Create `backend/.env`:
+```env
+PORT=5000
+NODE_ENV=development
+MONGO_URI=mongodb://127.0.0.1:27017/taskflowpro
+ACCESS_TOKEN_SECRET=taskflow_access_super_secret_key_2026
+ACCESS_TOKEN_EXPIRY=1h
+REFRESH_TOKEN_SECRET=taskflow_refresh_super_secret_key_2026
+REFRESH_TOKEN_EXPIRY=7d
+CORS_ORIGIN=http://localhost:3000
+
+# Optional Email Configuration (Nodemailer defaults to Ethereal mock in dev)
+SMTP_HOST=
+SMTP_PORT=
+SMTP_USER=
+SMTP_PASS=
+FROM_EMAIL="TaskFlow Pro" <noreply@taskflowpro.com>
+
+# Optional Upload Configuration (Defaults to Local Storage fallback)
+CLOUDINARY_CLOUD_NAME=
+CLOUDINARY_API_KEY=
+CLOUDINARY_API_SECRET=
 ```
-This starts a PostgreSQL instance on `localhost:5432` with username `postgres`, password `postgres`, and database `taskflow_db`.
 
-### Step 3: Configure Backend API
-1. Navigate to the backend directory:
-   ```bash
-   cd backend
-   ```
-2. Confirm that `.env` is configured (defaults are already written):
-   ```
-   DATABASE_URL="postgresql://postgres:postgres@localhost:5432/taskflow_db?schema=public"
-   PORT=5000
-   JWT_SECRET="taskflow_super_secret_jwt_key_2026"
-   JWT_EXPIRES_IN="15m"
-   JWT_REFRESH_SECRET="taskflow_super_secret_refresh_jwt_key_2026"
-   JWT_REFRESH_EXPIRES_IN="7d"
-   CORS_ORIGIN="http://localhost:3000"
-   ```
-3. Install dependencies:
-   ```bash
-   npm install
-   ```
-4. Run Prisma database migrations to apply the schema:
-   ```bash
-   npx prisma db push
-   ```
-5. Generate the Prisma Client:
-   ```bash
-   npx prisma generate
-   ```
-6. Start the API Gateway:
-   ```bash
-   npm run start:dev
-   ```
-The backend server runs on `http://localhost:5000`. Swagger API docs are accessible at `http://localhost:5000/api/docs`.
+Create `frontend/.env`:
+```env
+NEXT_PUBLIC_API_URL=http://localhost:5000
+```
 
-### Step 4: Configure Frontend Client
-1. Open a new terminal in the `frontend` directory:
-   ```bash
-   cd ../frontend
-   ```
-2. Install dependencies:
-   ```bash
-   npm install
-   ```
-3. Configure environments if needed. (By default, the client talks to `http://localhost:5000`).
-4. Start Next.js development server:
-   ```bash
-   npm run dev
-   ```
-Open `http://localhost:3000` in your web browser.
+### Step 3: Run the Application
+
+#### Start Backend:
+```bash
+cd backend
+npm install
+npm run dev
+```
+
+#### Start Frontend:
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Visit the application at `http://localhost:3000`.
+Access Swagger API Docs at `http://localhost:5000/api-docs`.
 
 ---
 
-## 🛠️ API Documentation
+## 🧪 Testing Backend APIs
+We use **Jest** and **Supertest** for testing our backend routes.
 
-The REST endpoints can be fully evaluated via the Swagger UI at `http://localhost:5000/api/docs`.
-
-### Primary Endpoints
-* **Authentication**: `/auth/register` (POST), `/auth/login` (POST), `/auth/refresh` (POST), `/auth/me` (GET)
-* **Tasks**: `/tasks` (GET/POST), `/tasks/:id` (GET/PATCH/DELETE), `/tasks/:id/restore` (POST), `/tasks/:id/duplicate` (POST), `/tasks/bulk-delete` (POST), `/tasks/bulk-update-status` (POST)
-* **Comments**: `/comments/tasks/:taskId` (GET/POST), `/comments/:id` (DELETE)
-* **Notifications**: `/notifications` (GET), `/notifications/:id/read` (PATCH), `/notifications/read-all` (POST)
-* **Users**: `/users` (GET), `/users/:id/role` (PATCH - Admin only)
+To run the automated test suite, ensure MongoDB is active, then execute:
+```bash
+cd backend
+npm run test
+```
 
 ---
 
-## 🚀 Deployment Config
+## 🚀 Deployment Guide
 
-* **Frontend**: Deployable to **Vercel** or **Railway**. Set `NEXT_PUBLIC_API_URL` to your backend domain.
-* **Backend**: Deployable to **Railway** or **Render**. Ensure environment secrets correspond to production PostgreSQL.
-* **Database**: Set up PostgreSQL on **Supabase** or **Neon** and update `DATABASE_URL`.
+### Database (MongoDB Atlas)
+1.  Create an account on MongoDB Atlas.
+2.  Deploy a free Shared cluster.
+3.  Whitelist client IP addresses and configure database users.
+4.  Copy the connection string and supply it as `MONGO_URI`.
 
----
+### Backend (Render / Heroku)
+1.  Connect your repository to Render.
+2.  Deploy as a **Web Service**.
+3.  Set build command: `npm install`
+4.  Set start command: `node server.js`
+5.  Load all environment variables.
 
-**Developed by MOHIT SWARNKAR**
-
-© 2026 MOHIT SWARNKAR. All rights reserved.
+### Frontend (Vercel)
+1.  Link your repository in Vercel.
+2.  Deploy as a **Next.js Project** (Root directory: `frontend`).
+3.  Provide `NEXT_PUBLIC_API_URL` pointing to your deployed backend URL.
